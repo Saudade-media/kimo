@@ -1226,11 +1226,13 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     enum Planned {
         Send(Prepared),
         Synthetic(u16, String),
     }
 
+    #[cfg(unix)]
     async fn plan_of(r: &Relay, q: &RelayRequest) -> Planned {
         let target = check_url(&q.url).unwrap();
         match r.plan(q, &target).await.unwrap() {
@@ -1249,6 +1251,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     async fn refused(r: &Relay, q: &RelayRequest) -> (u16, String) {
         match plan_of(r, q).await {
             Planned::Synthetic(status, body) => (status, body),

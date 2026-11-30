@@ -148,11 +148,11 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> R<()> {
     Ok(())
 }
 
-#[cfg(test)]
+// The path rules under test are Unix paths.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn clean_abs_rules() {
         assert!(clean_abs("relative/a.kimo").is_err());

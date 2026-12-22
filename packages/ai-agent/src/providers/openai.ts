@@ -5,7 +5,13 @@
  * (`http://localhost:11434/v1`, no key).
  */
 import { ProviderError } from "../errors"
-import { catalogInfo, genericModelInfo, type ModelInfo, openaiReasoningEffort } from "../models"
+import {
+  catalogInfo,
+  genericModelInfo,
+  type ModelInfo,
+  needsResponsesApi,
+  openaiReasoningEffort,
+} from "../models"
 import type {
   AssistantMessage,
   AssistantPart,
@@ -45,7 +51,8 @@ export class OpenAICompatibleProvider implements Provider {
     this.kind = config.kind
   }
 
-  get api(): Api {
+  apiFor(model: string): Api {
+    if (needsResponsesApi(this.config.kind, model)) return "responses"
     if (this.config.kind === "custom")
       return this.config.wire === "openai-responses" ? "responses" : "chat"
     if (this.config.kind === "openai") return this.config.api ?? "chat"
@@ -82,7 +89,7 @@ export class OpenAICompatibleProvider implements Provider {
   /** Request body for the configured API (exported shape for tests). */
   body(req: ProviderRequest): Record<string, unknown> {
     const info = this.modelInfo(req.model)
-    return this.api === "responses"
+    return this.apiFor(req.model) === "responses"
       ? buildResponsesBody(req, info, {
           webSearch: !!req.webAccess && this.config.kind === "openai",
         })
@@ -91,7 +98,8 @@ export class OpenAICompatibleProvider implements Provider {
 
   async *stream(req: ProviderRequest): AsyncIterable<StreamEvent> {
     this.check()
-    const path = this.api === "responses" ? "/responses" : "/chat/completions"
+    const api = this.apiFor(req.model)
+    const path = api === "responses" ? "/responses" : "/chat/completions"
     const res = await postStream(
       this.runtime,
       this.id,
@@ -101,7 +109,7 @@ export class OpenAICompatibleProvider implements Provider {
       req.signal,
     )
     const body = res.body as ReadableStream<Uint8Array>
-    if (this.api === "responses") yield* this.readResponses(body, req)
+    if (api === "responses") yield* this.readResponses(body, req)
     else yield* this.readChat(body, req)
   }
 
@@ -356,6 +364,10 @@ function finishOf(f: string): StopReason {
   return "other"
 }
 
+/** Reasoning counts against the output cap, so a tiny one (a session title) would return nothing. */
+const outputCap = (max: number, info: ModelInfo) =>
+  info.thinking === "reasoning-effort" ? Math.max(max, 8_192) : max
+
 const systemText = (req: ProviderRequest) =>
   req.system.volatile ? `${req.system.stable}\n\n${req.system.volatile}` : req.system.stable
 
@@ -379,7 +391,10 @@ export function buildChatBody(
       function: { name: t.name, description: t.description, parameters: t.inputSchema },
     }))
   if (req.maxTokens)
-    body[opts.modernTokens ? "max_completion_tokens" : "max_tokens"] = req.maxTokens
+    body[opts.modernTokens ? "max_completion_tokens" : "max_tokens"] = outputCap(
+      req.maxTokens,
+      info,
+    )
   if (effort) body.reasoning_effort = effort
   if (req.responseSchema)
     body.response_format = {
@@ -473,18 +488,19 @@ interface ResponsesEvent {
     usage?: {
       input_tokens?: number
       output_tokens?: number
-      input_tokens_details?: { cached_tokens?: number }
+      input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }
     }
   }
 }
 
 function responsesUsage(u: NonNullable<NonNullable<ResponsesEvent["response"]>["usage"]>): Usage {
   const cached = u.input_tokens_details?.cached_tokens ?? 0
+  const written = u.input_tokens_details?.cache_write_tokens ?? 0
   return {
-    inputTokens: Math.max(0, (u.input_tokens ?? 0) - cached),
+    inputTokens: Math.max(0, (u.input_tokens ?? 0) - cached - written),
     outputTokens: u.output_tokens ?? 0,
     cacheReadTokens: cached,
-    cacheWriteTokens: 0,
+    cacheWriteTokens: written,
   }
 }
 
@@ -566,7 +582,7 @@ export function buildResponsesBody(
   // Board 38: OpenAI's hosted web search (Responses API only).
   if (opts.webSearch) tools.push({ type: "web_search" })
   if (tools.length) body.tools = tools
-  if (req.maxTokens) body.max_output_tokens = req.maxTokens
+  if (req.maxTokens) body.max_output_tokens = outputCap(req.maxTokens, info)
   if (effort) body.reasoning = { effort, summary: "auto" }
   if (req.responseSchema)
     body.text = {

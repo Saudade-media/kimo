@@ -14,6 +14,18 @@ the dates are those of the milestone commits.
 
 ## [Unreleased]
 
+### Added
+
+- Claude Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2, with an Anthropic key or through Claude
+  Code.
+- GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna, with an OpenAI key or through Codex.
+
+### Changed
+
+- New Anthropic providers start on Opus 5.6 and Haiku 5.5, new OpenAI ones on GPT-6.2 Sol and
+  GPT-6 Luna. Providers you already set up keep their models.
+- Cost estimates count long-prompt rates and OpenAI cache writes.
+
 ## [1.2.1] - 2026-11-18
 
 Kimo Cloud workspaces, documents with a million layers, and the editor in Simplified Chinese:

@@ -133,7 +133,7 @@ describe("Anthropic adapter", () => {
     ).toThrow(ProviderError)
   })
 
-  test("same provider+model replays native content; another model drops thinking", () => {
+  test("native replay keeps thinking only inside the current turn; another model drops it", () => {
     const opus = MODEL_CATALOG.anthropic[0] as (typeof MODEL_CATALOG.anthropic)[number]
     const native = [
       { type: "thinking", thinking: "", signature: "sig" },
@@ -151,7 +151,17 @@ describe("Anthropic adapter", () => {
     const same = buildAnthropicParams(req({ messages: history }), opus, "anthropic", {
       fallback: false,
     }) as unknown as { messages: { content: unknown[] }[] }
-    expect(same.messages[1]?.content).toEqual(native)
+    // The system prompt changes every turn, and Opus 5.6 rejects a block made under another one.
+    expect(same.messages[1]?.content).toEqual([native[1]])
+    const midTurn = buildAnthropicParams(
+      req({ messages: history.slice(0, 2) }),
+      opus,
+      "anthropic",
+      {
+        fallback: false,
+      },
+    ) as unknown as { messages: { content: { type: string }[] }[] }
+    expect(midTurn.messages[1]?.content.map((b) => b.type)).toEqual(["thinking", "text"])
     const other = buildAnthropicParams(
       req({ model: "claude-sonnet-5-5", messages: history }),
       opus,
@@ -267,6 +277,32 @@ describe("OpenAI-compatible adapter", () => {
     expect((calls[0]?.body as { instructions?: string } | undefined)?.instructions).toContain(
       "You are Kimo.",
     )
+  })
+
+  test("GPT-6 goes to the Responses API whatever the provider row says", async () => {
+    const done = {
+      type: "response.completed",
+      response: {
+        model: "gpt-6.2-sol",
+        output: [],
+        usage: {
+          input_tokens: 50,
+          output_tokens: 5,
+          input_tokens_details: { cached_tokens: 20, cache_write_tokens: 10 },
+        },
+      },
+    }
+    const { fetch, calls } = mockFetch([
+      () => streamResponse(sse([{ event: done.type, data: done }])),
+    ])
+    const p = new OpenAICompatibleProvider({ ...cfg, api: "chat" }, runtime(fetch))
+    const r = await complete(p, req({ model: "gpt-6.2-sol", thinking: "max", maxTokens: 64 }))
+    expect(calls[0]?.url).toBe("https://api.openai.com/v1/responses")
+    const body = calls[0]?.body as { reasoning: { effort: string }; max_output_tokens: number }
+    expect(body.reasoning.effort).toBe("max")
+    // Reasoning counts against the cap: 64 tokens would leave no room for the answer.
+    expect(body.max_output_tokens).toBeGreaterThan(1_000)
+    expect(r.usage).toMatchObject({ inputTokens: 20, cacheReadTokens: 20, cacheWriteTokens: 10 })
   })
 
   test("network failure on web while online → cors; offline → offline", async () => {

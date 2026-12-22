@@ -107,7 +107,7 @@ export const CLAUDE_CODE: CliAgentDef = {
     },
   },
   // Board 39: full model names, each run with a one-message `claude -p --model <id>` call on
-  // 2.1.291 (2026-10-06). `--effort` takes low, medium, high, xhigh, max; Haiku 4.5 has no effort
+  // 2.1.354 (2026-12-22). `--effort` takes low, medium, high, xhigh, max; Haiku 4.5 has no effort
   // parameter, so it gets no Effort control.
   models: [
     {
@@ -117,9 +117,34 @@ export const CLAUDE_CODE: CliAgentDef = {
       detail: "Claude Code's own model setting",
     },
     {
+      id: "claude-opus-5-6",
+      label: "Opus 5.6",
+      tag: "best",
+      efforts: EFFORT_LEVELS,
+      detail: "1M context · 128K output · always thinks",
+    },
+    {
+      id: "claude-sonnet-5-6",
+      label: "Sonnet 5.6",
+      efforts: EFFORT_LEVELS,
+      detail: "1M context · 128K output · always thinks",
+    },
+    {
+      id: "claude-haiku-5-5",
+      label: "Haiku 5.5",
+      tag: "fast",
+      efforts: EFFORT_LEVELS,
+      detail: "1M context · 128K output",
+    },
+    {
+      id: "claude-fable-5-2",
+      label: "Fable 5.2",
+      efforts: EFFORT_LEVELS,
+      detail: "1M context · 128K output · always thinks",
+    },
+    {
       id: "claude-opus-5-5",
       label: "Opus 5.5",
-      tag: "best",
       efforts: EFFORT_LEVELS,
       detail: "1M context · 128K output · always thinks",
     },
@@ -132,7 +157,6 @@ export const CLAUDE_CODE: CliAgentDef = {
     {
       id: "claude-haiku-4-5-20251001",
       label: "Haiku 4.5",
-      tag: "fast",
       detail: "200K context · 64K output",
     },
     {
@@ -348,9 +372,8 @@ export const CODEX: CliAgentDef = {
       return { signedIn: /logged in/i.test(text) ? true : null, billing: null }
     },
   },
-  // Board 39: ids from Codex's model list, each run with a one-message `codex exec -m <id>` call
-  // on codex-cli 0.146.0 (2026-10-06); gpt-6-luna and gpt-5.6-sol were refused for a ChatGPT
-  // account, so they are not listed. `model_reasoning_effort` low, medium, high and max all ran.
+  // Board 39: ids from Codex's published model list (2026-12-22). GPT-6.1 Terra needs codex-cli
+  // 0.159.0; 0.146.0 on a ChatGPT account refuses all four, so an old CLI needs an update.
   models: [
     {
       id: "default",
@@ -359,18 +382,34 @@ export const CODEX: CliAgentDef = {
       detail: "Codex's own model setting",
     },
     {
-      id: "gpt-5.6-terra",
-      label: "GPT-5.6 Terra",
+      id: "gpt-6.3-astra",
+      label: "GPT-6.3 Astra",
+      tag: "best",
       efforts: EFFORT_LEVELS,
-      detail: "272K context · balanced",
+      detail: "For the hardest work",
     },
     {
-      id: "gpt-5.6-luna",
-      label: "GPT-5.6 Luna",
+      id: "gpt-6.2-sol",
+      label: "GPT-6.2 Sol",
+      efforts: EFFORT_LEVELS,
+      detail: "500K context · everyday work",
+    },
+    {
+      id: "gpt-6.1-terra",
+      label: "GPT-6.1 Terra",
+      efforts: EFFORT_LEVELS,
+      detail: "Fast · visual work and writing",
+    },
+    {
+      id: "gpt-6-luna",
+      label: "GPT-6 Luna",
       tag: "fast",
       efforts: EFFORT_LEVELS,
-      detail: "272K context · fast and efficient",
+      detail: "Fast and efficient",
     },
+    // Retired from Codex in December 2026; older CLIs still run them, so saved picks keep a name.
+    { id: "gpt-5.6-terra", label: "GPT-5.6 Terra", efforts: EFFORT_LEVELS, listed: false },
+    { id: "gpt-5.6-luna", label: "GPT-5.6 Luna", efforts: EFFORT_LEVELS, listed: false },
   ],
   docs: "https://developers.openai.com/codex/cli/reference",
 }

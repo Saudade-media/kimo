@@ -204,8 +204,11 @@ export async function runTurn(o: RunTurnOptions): Promise<TurnRecord> {
   let servedBy = o.model.model
   let status: TurnStatus = "done"
   let card: ErrorCard | undefined
-  const cost = () =>
-    estimateCost(o.provider.config.kind, o.model.model, usage, o.free ? { free: true } : {})
+  const priced = (u: Usage) =>
+    estimateCost(o.provider.config.kind, o.model.model, u, o.free ? { free: true } : {})
+  // Summed per request: long prompts have their own rates.
+  let spent = priced(ZERO_USAGE)
+  const cost = () => spent
 
   o.onEvent({ type: "turn_start", turnId: o.turnId })
   await turnHook(o.tools, "start", o.turnId)
@@ -325,6 +328,8 @@ export async function runTurn(o: RunTurnOptions): Promise<TurnRecord> {
       }
 
       usage = addUsage(usage, end.usage)
+      const one = priced(end.usage)
+      spent = { ...one, usd: one.usd === null ? null : (spent.usd ?? 0) + one.usd }
       servedBy = end.servedBy
       appended.push(end.message)
       o.onEvent({ type: "message_end", message: end.message, stopReason: end.stopReason })

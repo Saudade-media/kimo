@@ -123,6 +123,9 @@ describe("pricing and backoff", () => {
     expect(c.usd).toBeCloseTo(4 + 2 + 0.2, 10)
     expect(c.estimated).toBe(true)
     const none = { inputTokens: 5, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    // Haiku 5.5: a prompt over 100K tokens (cached included) moves the whole request to other rates.
+    const long = { ...none, inputTokens: 60_000, cacheReadTokens: 60_000, outputTokens: 1_000 }
+    expect(estimateCost("anthropic", "claude-haiku-5-5", long).usd).toBeCloseTo(0.0355, 10)
     expect(estimateCost("openrouter", "x/y", none).usd).toBeNull()
     expect(estimateCost("custom", "llama", none, { free: true }).usd).toBe(0)
     expect(

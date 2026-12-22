@@ -22,7 +22,7 @@ export type ProviderKind = (typeof PROVIDER_KINDS)[number]
 
 /** How a model takes the Effort control (board 39). `none` hides the control in the chooser. */
 export type ThinkingStyle =
-  /** Anthropic Opus/Sonnet 5.x, Fable: adaptive thinking, depth via `output_config.effort`. */
+  /** Anthropic Opus/Sonnet 5.x, Haiku 5.5, Fable: adaptive thinking, depth via `output_config.effort`. */
   | "effort"
   /** Anthropic Haiku 4.5 and older: `thinking: {type:"enabled", budget_tokens}`. */
   | "budget"
@@ -36,10 +36,14 @@ export interface ModelInfo {
   id: string
   label: string
   thinking: ThinkingStyle
+  /** Effort levels when they differ from the style's own ({@link effortLevelsOf}). */
+  efforts?: readonly EffortLevel[]
   vision: boolean
   contextWindow: number
   maxOutput: number
-  /** Thinking cannot be disabled (Claude Opus 5.5): the detail line says "always thinks". */
+  /** The id Amazon Bedrock serves the model under, when it is not `id`. */
+  bedrockId?: string
+  /** Thinking cannot be disabled (Claude Opus 5.6): the detail line says "always thinks". */
   thinkingAlwaysOn?: boolean
   /** Board 39 tag in the chooser's meta slot (at most one per row). */
   tag?: ModelTag
@@ -58,11 +62,51 @@ export type ModelTag = "best" | "fast" | "local"
 export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>> = {
   anthropic: [
     {
+      id: "claude-opus-5-6",
+      label: "Claude Opus 5.6",
+      thinking: "effort",
+      thinkingAlwaysOn: true,
+      tag: "best",
+      vision: true,
+      contextWindow: 1_000_000,
+      maxOutput: 128_000,
+      bedrockId: "global.anthropic.claude-opus-5-6",
+    },
+    {
+      id: "claude-sonnet-5-6",
+      label: "Claude Sonnet 5.6",
+      thinking: "effort",
+      thinkingAlwaysOn: true,
+      vision: true,
+      contextWindow: 1_000_000,
+      maxOutput: 128_000,
+      bedrockId: "global.anthropic.claude-sonnet-5-6",
+    },
+    {
+      id: "claude-haiku-5-5",
+      label: "Claude Haiku 5.5",
+      thinking: "effort",
+      tag: "fast",
+      vision: true,
+      contextWindow: 1_000_000,
+      maxOutput: 128_000,
+      bedrockId: "anthropic.claude-haiku-5-5",
+    },
+    {
+      id: "claude-fable-5-2",
+      label: "Claude Fable 5.2",
+      thinking: "effort",
+      thinkingAlwaysOn: true,
+      vision: true,
+      contextWindow: 1_000_000,
+      maxOutput: 128_000,
+      bedrockId: "global.anthropic.claude-fable-5-2",
+    },
+    {
       id: "claude-opus-5-5",
       label: "Claude Opus 5.5",
       thinking: "effort",
       thinkingAlwaysOn: true,
-      tag: "best",
       vision: true,
       contextWindow: 1_000_000,
       maxOutput: 128_000,
@@ -79,7 +123,6 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
       id: "claude-haiku-4-5-20251001",
       label: "Claude Haiku 4.5",
       thinking: "budget",
-      tag: "fast",
       vision: true,
       contextWindow: 200_000,
       maxOutput: 64_000,
@@ -88,7 +131,6 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
       id: "claude-haiku-4-5",
       label: "Claude Haiku 4.5",
       thinking: "budget",
-      tag: "fast",
       listed: false,
       vision: true,
       contextWindow: 200_000,
@@ -106,6 +148,44 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
   ],
   openai: [
     {
+      id: "gpt-6.2-sol",
+      label: "GPT-6.2 Sol",
+      thinking: "reasoning-effort",
+      efforts: EFFORT_LEVELS,
+      vision: true,
+      contextWindow: 1_050_000,
+      maxOutput: 128_000,
+    },
+    {
+      id: "gpt-6.3-astra",
+      label: "GPT-6.3 Astra",
+      thinking: "reasoning-effort",
+      efforts: EFFORT_LEVELS,
+      tag: "best",
+      vision: true,
+      contextWindow: 1_050_000,
+      maxOutput: 128_000,
+    },
+    {
+      id: "gpt-6.1-terra",
+      label: "GPT-6.1 Terra",
+      thinking: "reasoning-effort",
+      efforts: EFFORT_LEVELS,
+      vision: true,
+      contextWindow: 1_050_000,
+      maxOutput: 128_000,
+    },
+    {
+      id: "gpt-6-luna",
+      label: "GPT-6 Luna",
+      thinking: "reasoning-effort",
+      efforts: EFFORT_LEVELS,
+      tag: "fast",
+      vision: true,
+      contextWindow: 1_050_000,
+      maxOutput: 128_000,
+    },
+    {
       id: "gpt-4.1",
       label: "gpt-4.1",
       thinking: "none",
@@ -117,7 +197,6 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
       id: "gpt-4.1-mini",
       label: "gpt-4.1-mini",
       thinking: "none",
-      tag: "fast",
       vision: true,
       contextWindow: 1_047_576,
       maxOutput: 32_768,
@@ -126,7 +205,6 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
       id: "o3",
       label: "o3",
       thinking: "reasoning-effort",
-      tag: "best",
       vision: true,
       contextWindow: 200_000,
       maxOutput: 100_000,
@@ -163,16 +241,17 @@ export const MODEL_CATALOG: Readonly<Record<ProviderKind, readonly ModelInfo[]>>
 export const DEFAULT_MODELS: Readonly<
   Record<ProviderKind, { agent: string; fast: string } | null>
 > = {
-  anthropic: { agent: "claude-opus-5-5", fast: "claude-haiku-4-5-20251001" },
-  openai: { agent: "gpt-4.1", fast: "gpt-4.1-mini" },
+  anthropic: { agent: "claude-opus-5-6", fast: "claude-haiku-5-5" },
+  openai: { agent: "gpt-6.2-sol", fast: "gpt-6-luna" },
   gemini: { agent: "gemini-2.5-pro", fast: "gemini-2.5-flash" },
   // Open catalogs: the user picks in Settings (no guessed ids ship as defaults).
   openrouter: null,
   custom: null,
-  // Cloud platforms use the Anthropic ids (Bedrock adds an `anthropic.` prefix in the relay).
-  bedrock: { agent: "claude-opus-5-5", fast: "claude-haiku-4-5-20251001" },
-  vertex: { agent: "claude-opus-5-5", fast: "claude-haiku-4-5-20251001" },
-  foundry: { agent: "claude-opus-5-5", fast: "claude-haiku-4-5-20251001" },
+  // Cloud platforms use the Anthropic ids (the adapter sends `bedrockId` to Bedrock).
+  bedrock: { agent: "claude-opus-5-6", fast: "claude-haiku-5-5" },
+  vertex: { agent: "claude-opus-5-6", fast: "claude-haiku-5-5" },
+  // Opus 5.6 is missing from Foundry deployments hosted on Azure, so 5.5 stays the default.
+  foundry: { agent: "claude-opus-5-5", fast: "claude-haiku-5-5" },
 }
 
 /** The default provider id (lead decision). */
@@ -219,6 +298,14 @@ export function catalogInfo(kind: ProviderKind, id: string): ModelInfo | undefin
   if (kind === "bedrock" || kind === "vertex" || kind === "foundry")
     return MODEL_CATALOG.anthropic.find((m) => m.id === id)
   return undefined
+}
+
+/**
+ * GPT-6 and later take function calls only through the Responses API, whatever API the OpenAI
+ * provider row is set to. By id, so ids the user added in Settings route the same way.
+ */
+export function needsResponsesApi(kind: ProviderKind, id: string): boolean {
+  return kind === "openai" && /^gpt-([6-9]|\d{2,})(\D|$)/.test(id)
 }
 
 /**
@@ -295,7 +382,7 @@ export function effortLevelsOf(style: ThinkingStyle): readonly EffortLevel[] {
 
 /** The Effort levels this model supports (board 39 "only the levels the model supports"). */
 export function effortLevels(info: ModelInfo): readonly EffortLevel[] {
-  return effortLevelsOf(info.thinking)
+  return info.efforts ?? effortLevelsOf(info.thinking)
 }
 
 /** The level a new session starts at (board 39 A: High). */
@@ -353,8 +440,8 @@ export const ANTHROPIC_BUDGETS: Readonly<Record<EffortLevel, number>> = {
 
 /**
  * Effort → Anthropic parameters (claude-api skill, 2026-09):
- * - `effort` models (Opus/Sonnet 5.5, Fable 5.1): `output_config.effort` = the level as is
- *   (always set: Opus 5.5's own default is `medium`). `thinking` is adaptive.
+ * - `effort` models (Opus, Sonnet and Haiku 5.x, Fable): `output_config.effort` = the level as
+ *   is (always set: the 5.6 models' own default is `medium`). `thinking` is adaptive.
  * - `budget` models (Haiku 4.5): Low = no thinking, Medium 4 096, High 8 192, Max 16 000
  *   budget tokens.
  */
@@ -369,13 +456,10 @@ export function anthropicThinking(info: ModelInfo, level: unknown): AnthropicThi
   return {}
 }
 
-/** OpenAI `reasoning_effort` for reasoning models (Low / Medium / High); undefined otherwise. */
-export function openaiReasoningEffort(
-  info: ModelInfo,
-  level: unknown,
-): "low" | "medium" | "high" | undefined {
+/** OpenAI reasoning effort for reasoning models (Max on GPT-6 only); undefined otherwise. */
+export function openaiReasoningEffort(info: ModelInfo, level: unknown): EffortLevel | undefined {
   if (info.thinking !== "reasoning-effort") return undefined
-  return clampEffort(effortLevels(info), level) as "low" | "medium" | "high" | undefined
+  return clampEffort(effortLevels(info), level)
 }
 
 /** Gemini 2.5 `thinkingBudget` per level (Pro cannot turn thinking off, so Low is 1 024). */

@@ -6,9 +6,9 @@
  * - Prompt caching: one breakpoint after the stable system prompt (covers tools + system) and
  *   one on the newest message (incremental conversation caching). Volatile system text sits
  *   after the first breakpoint.
- * - Thinking: Off / Auto / Max per {@link anthropicThinking} (Opus 5.5: effort only; Haiku 4.5:
+ * - Thinking: Off / Auto / Max per {@link anthropicThinking} (5.x models: effort only; Haiku 4.5:
  *   budget tokens). Thinking blocks are replayed unchanged on the same model via `native`.
- * - No forced `tool_choice` (400 on Opus 5.5); structured output uses `output_config.format`.
+ * - No forced `tool_choice` (400 on Opus 5.5 and later); structured output uses `output_config.format`.
  * - Server-side refusal fallback (`fallbacks: "default"`) on first-party endpoints when enabled.
  * - SDK retries are off (`maxRetries: 0`): the agent loop owns retries so the UI can show
  *   "attempt 2 of 5".
@@ -99,12 +99,15 @@ export class AnthropicProvider implements Provider {
 
   /** Builds the request body (exported for tests through {@link buildAnthropicParams}). */
   params(req: ProviderRequest): MessageCreateParamsStreaming {
-    return buildAnthropicParams(req, this.modelInfo(req.model), this.id, {
+    const info = this.modelInfo(req.model)
+    const params = buildAnthropicParams(req, info, this.id, {
       fallback: this.config.refusalFallback === true && this.firstParty(),
       ...(req.webAccess
         ? { web: anthropicWebTools(this.config.kind, req.model, this.firstParty()) }
         : {}),
     })
+    if (this.config.kind === "bedrock" && info.bedrockId) params.model = info.bedrockId
+    return params
   }
 
   async *stream(req: ProviderRequest): AsyncIterable<StreamEvent> {
@@ -299,14 +302,20 @@ export function buildAnthropicParams(
   return params
 }
 
-/** Neutral → Anthropic messages. Same provider+model assistant turns replay `native` verbatim. */
+/**
+ * Neutral → Anthropic messages. Same provider+model assistant turns replay `native`, but only
+ * the current turn (after the last user message) keeps its thinking blocks: a block is valid only
+ * under the system prompt and tools that produced it, and Kimo rebuilds both every turn (selection,
+ * outline, web access). Opus 5.6, Sonnet 5.6 and Fable 5.2 answer a stale block with a 400.
+ */
 export function toAnthropicMessages(
   history: readonly ChatMessage[],
   providerId: string,
   model: string,
 ): BetaMessageParam[] {
   const out: BetaMessageParam[] = []
-  for (const m of history) {
+  const turnStart = history.findLastIndex((m) => m.role === "user")
+  for (const [i, m] of history.entries()) {
     if (m.role === "user") {
       out.push({
         role: "user",
@@ -319,10 +328,12 @@ export function toAnthropicMessages(
       })
     } else if (m.role === "assistant") {
       if (m.native && m.native.provider === providerId && m.native.model === model) {
-        out.push({
-          role: "assistant",
-          content: structuredClone(m.native.content) as BetaContentBlockParam[],
-        })
+        const blocks = structuredClone(m.native.content) as BetaContentBlockParam[]
+        const content =
+          i > turnStart
+            ? blocks
+            : blocks.filter((b) => b.type !== "thinking" && b.type !== "redacted_thinking")
+        if (content.length) out.push({ role: "assistant", content })
         continue
       }
       const content: BetaContentBlockParam[] = []

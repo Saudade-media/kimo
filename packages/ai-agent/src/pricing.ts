@@ -16,6 +16,8 @@ export interface ModelPrice {
   output: number
   cacheRead: number
   cacheWrite: number
+  /** The rates of a whole request whose input (cached included) is over `tokens`. */
+  long?: { over: number; input: number; output: number; cacheRead: number; cacheWrite: number }
 }
 
 export interface PriceTable {
@@ -31,24 +33,58 @@ export interface PriceTable {
 }
 
 const anthropic: PriceTable = {
-  version: "2026-09-25",
+  version: "2026-12-22",
   source: "https://platform.claude.com/docs/en/about-claude/pricing",
   searchUsd: ANTHROPIC_SEARCH_USD,
   models: {
     // Cache writes (5-minute TTL) are 1.25× input; reads as published.
+    "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+    "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+    "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    "claude-haiku-5-5": {
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      cacheWrite: 0.125,
+      long: { over: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 },
+    },
     "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-    "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+    "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
     "claude-haiku-4-5": { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
     "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
     "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   },
 }
 
-/** OpenAI list prices (Chat Completions / Responses), unverified since 2025; refresh before release. */
+/** GPT-6: over 272K input tokens, input and cache cost double and output 1.5 times. */
+const gpt6 = (
+  input: number,
+  output: number,
+  cacheRead: number,
+  cacheWrite: number,
+): ModelPrice => ({
+  input,
+  output,
+  cacheRead,
+  cacheWrite,
+  long: {
+    over: 272_000,
+    input: input * 2,
+    output: output * 1.5,
+    cacheRead: cacheRead * 2,
+    cacheWrite: cacheWrite * 2,
+  },
+})
+
+/** OpenAI Standard prices. GPT-4.1 and o3 are unverified since 2025; refresh before release. */
 const openai: PriceTable = {
-  version: "2025-08-01",
-  source: "https://openai.com/api/pricing",
+  version: "2026-12-22",
+  source: "https://developers.openai.com/api/docs/pricing",
   models: {
+    "gpt-6.3-astra": gpt6(8, 40, 0.4, 10),
+    "gpt-6.2-sol": gpt6(2, 10, 0.1, 2.5),
+    "gpt-6.1-terra": gpt6(1, 5, 0.05, 1.25),
+    "gpt-6-luna": gpt6(0.1, 0.5, 0.01, 0.125),
     "gpt-4.1": { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 2 },
     "gpt-4.1-mini": { input: 0.4, output: 1.6, cacheRead: 0.1, cacheWrite: 0.4 },
     o3: { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 2 },
@@ -98,7 +134,8 @@ export function priceFor(table: PriceTable, model: string): ModelPrice | undefin
 }
 
 /**
- * Estimated cost of `usage` on `model`. `inputTokens` are uncached input tokens (Anthropic
+ * Estimated cost of one request's `usage` on `model` (long-prompt rates apply per request, so
+ * never pass a sum of requests). `inputTokens` are uncached input tokens (Anthropic
  * semantics); adapters that report cached tokens inside the input total subtract them first.
  */
 export function estimateCost(
@@ -111,11 +148,13 @@ export function estimateCost(
   if (options.free || table.free) return { usd: 0, estimated: true, priceVersion: table.version }
   const p = priceFor(table, model)
   if (!p) return { usd: null, estimated: true, priceVersion: table.version }
+  const prompt = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
+  const r = p.long && prompt > p.long.over ? p.long : p
   const usd =
-    (usage.inputTokens * p.input +
-      usage.outputTokens * p.output +
-      usage.cacheReadTokens * p.cacheRead +
-      usage.cacheWriteTokens * p.cacheWrite) /
+    (usage.inputTokens * r.input +
+      usage.outputTokens * r.output +
+      usage.cacheReadTokens * r.cacheRead +
+      usage.cacheWriteTokens * r.cacheWrite) /
       1_000_000 +
     (usage.webSearches ?? 0) * (table.searchUsd ?? 0)
   return { usd, estimated: true, priceVersion: table.version }

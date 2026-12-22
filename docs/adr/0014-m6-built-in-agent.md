@@ -73,9 +73,9 @@ Adapters:
   provider or an id that is neither in the catalog nor the provider's agent/fast/extra list —
   **never a fallback**. Open families (OpenAI-compatible, OpenRouter, custom) accept ids listed by
   the endpoint or added in Settings.
-- Defaults (lead decision): agent **`claude-opus-5-5`**, fast **`claude-haiku-4-5-20251001`**
+- Defaults (lead decision): agent **`claude-opus-5-6`**, fast **`claude-haiku-5-5`**
   (Anthropic is the default provider). `VERIFIED_ANTHROPIC_IDS` feeds the scheduled CI check
-  against `GET /v1/models/{id}` (ADR 0006 §5). OpenAI/Gemini defaults (`gpt-4.1`/`gpt-4.1-mini`,
+  against `GET /v1/models/{id}` (ADR 0006 §5). OpenAI/Gemini defaults (`gpt-6.2-sol`/`gpt-6-luna`,
   `gemini-2.5-pro`/`-flash`); OpenRouter/custom ship no guessed defaults.
 - Thinking is per session: **Off / Auto / Max**, shown only for models that support it.
   Anthropic effort models (Opus 5.5 cannot disable thinking): Off = effort `low`, Auto = `high`,

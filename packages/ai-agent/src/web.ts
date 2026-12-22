@@ -15,7 +15,7 @@
  * Every search and page read is one step (AgentStep row + status line) and one {@link WebStep}
  * in the turn record, so it survives in the session transcript.
  */
-import type { ProviderKind } from "./models"
+import { needsResponsesApi, type ProviderKind } from "./models"
 
 /** The two web tools, as the panel and the Activity log name them. */
 export type WebTool = "web_search" | "web_fetch"
@@ -132,7 +132,8 @@ export function webSupported(
 ): boolean {
   if (selection.provider.startsWith("cli:")) return WEB_CLIS.has(selection.provider)
   if (!config) return false
-  if (config.kind === "openai") return config.api === "responses"
+  if (config.kind === "openai")
+    return config.api === "responses" || needsResponsesApi(config.kind, selection.model)
   const first = !config.baseURL || config.baseURL === "https://api.anthropic.com"
   const tools = anthropicWebTools(config.kind, selection.model, first)
   return !!(tools.search || tools.fetch)
@@ -144,8 +145,8 @@ export function anthropicWebTools(
   model: string,
   firstParty: boolean,
 ): { search?: string; fetch?: string } {
-  // Dynamic filtering (_20260209) on Opus/Sonnet 4.6 and later; basic versions elsewhere.
-  const modern = /^claude-(opus|sonnet|fable|mythos)-(4-[6-9]|[5-9])/.test(model)
+  // Dynamic filtering (_20260209) on Opus/Sonnet 4.6 and later and Haiku 5.5; basic versions elsewhere.
+  const modern = /^claude-(opus|sonnet|haiku|fable|mythos)-(4-[6-9]|[5-9])/.test(model)
   const search = modern ? "web_search_20260209" : "web_search_20250305"
   const fetch = modern ? "web_fetch_20260209" : "web_fetch_20250910"
   switch (kind) {

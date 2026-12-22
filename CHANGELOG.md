@@ -14,6 +14,10 @@ the dates are those of the milestone commits.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-22
+
+The current Claude and GPT-6 models in the built-in agent.
+
 ### Added
 
 - Claude Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2, with an Anthropic key or through Claude
@@ -25,6 +29,10 @@ the dates are those of the milestone commits.
 - New Anthropic providers start on Opus 5.6 and Haiku 5.5, new OpenAI ones on GPT-6.2 Sol and
   GPT-6 Luna. Providers you already set up keep their models.
 - Cost estimates count long-prompt rates and OpenAI cache writes.
+
+### Fixed
+
+- Long layer names in the composer's chips end in an ellipsis and stay inside the chip.
 
 ## [1.2.1] - 2026-11-18
 

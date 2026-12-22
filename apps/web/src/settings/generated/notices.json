@@ -682,7 +682,7 @@
   },
   {
    "name": "cookie",
-   "version": "0.18.2",
+   "version": "0.18.3",
    "license": "MIT OR Apache-2.0",
    "source": "cargo",
    "text": "a9c2e77e470b"

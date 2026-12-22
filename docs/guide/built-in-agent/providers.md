@@ -50,22 +50,27 @@ When a provider lists 9 or more models, a search field appears at the top. Typin
 
 Keys: type to search, `←` / `→` switch provider while the search field is empty, `↑` / `↓` move through the models, `Enter` picks, `Tab` moves to Effort (then `←` / `→` change the level), `Esc` closes.
 
-The specific CLI models, checked against the installed CLIs:
+The specific CLI models:
 
 | CLI | Models (`--model` value) | Effort |
 |---|---|---|
-| Claude Code | Opus 5.5 (`claude-opus-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Haiku 4.5 (`claude-haiku-4-5-20251001`), Fable 5.1 (`claude-fable-5-1`) | `--effort low`, `medium`, `high` or `max`; none for Haiku 4.5 |
-| Codex | GPT-5.6 Terra (`gpt-5.6-terra`), GPT-5.6 Luna (`gpt-5.6-luna`) | `-c model_reasoning_effort` `low`, `medium`, `high` or `max` |
+| Claude Code | Opus 5.6 (`claude-opus-5-6`), Sonnet 5.6 (`claude-sonnet-5-6`), Haiku 5.5 (`claude-haiku-5-5`), Fable 5.2 (`claude-fable-5-2`), Opus 5.5 (`claude-opus-5-5`), Sonnet 5.5 (`claude-sonnet-5-5`), Haiku 4.5 (`claude-haiku-4-5-20251001`), Fable 5.1 (`claude-fable-5-1`) | `--effort low`, `medium`, `high` or `max`; none for Haiku 4.5 |
+| Codex (0.159.0 or later) | GPT-6.3 Astra (`gpt-6.3-astra`), GPT-6.2 Sol (`gpt-6.2-sol`), GPT-6.1 Terra (`gpt-6.1-terra`), GPT-6 Luna (`gpt-6-luna`) | `-c model_reasoning_effort` `low`, `medium`, `high` or `max` |
 | Gemini CLI | Gemini 2.5 Pro, Gemini 2.5 Flash | None |
 
 What each Effort level sends to an API provider:
 
 | Model | Low | Medium | High | Max |
 |---|---|---|---|---|
-| Claude Opus 5.5, Sonnet 5.5, Fable 5.1 | `output_config.effort: low` | `medium` | `high` | `max` |
+| Claude Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Haiku 5.5, Fable 5.2 and 5.1 | `output_config.effort: low` | `medium` | `high` | `max` |
 | Claude Haiku 4.5 | No extended thinking | 4,096 thinking tokens | 8,192 | 16,000 |
+| OpenAI GPT-6 models | `reasoning.effort: low` | `medium` | `high` | `max` |
 | OpenAI o3 | `reasoning_effort: low` | `medium` | `high` | Not offered |
 | Gemini 2.5 Pro, Flash | `thinkingBudget: 1024` | 8,192 | 16,384 | 24,576 |
+
+Claude Opus 5.6 and Fable 5.2 need 30-day data retention on your Anthropic organization. With zero data retention, use Opus 5.5.
+
+GPT-6 models always use OpenAI's Responses API, whichever API the provider is set to.
 
 Sessions saved before 1.0 used Off, Auto and Max. They open as Low, High and Max.
 
@@ -87,7 +92,7 @@ What each model uses:
 | Codex | Its live `web_search` tool |
 | Gemini CLI | Its `google_web_search` and `web_fetch` tools |
 | Anthropic | The `web_search` and `web_fetch` server tools. Each search costs $10 per 1,000 searches on top of tokens, and the cost estimate includes it |
-| OpenAI-compatible (Responses API) | OpenAI's `web_search` tool |
+| OpenAI (GPT-6 models, or any model on the Responses API) | OpenAI's `web_search` tool |
 | Foundry | `web_search` and `web_fetch` (basic versions) |
 | Vertex | `web_search` only |
 | Google Gemini, OpenRouter, custom endpoints, Bedrock, OpenAI Chat Completions, other CLIs | None. The **Web access** row is disabled ("This model can't use the web") |

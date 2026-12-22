@@ -362,6 +362,8 @@ export class CanvasKitRenderer implements Renderer {
    * per frame raise it, so a slow machine does not defer roots to a later frame.
    */
   rasterFrameMs = RASTER_FRAME_MS
+  /** The shared budget while the viewport moves ({@link MOVING_FRAME_MS}); tests raise it too. */
+  movingFrameMs = MOVING_FRAME_MS
   /** Zoomed out: the last frame left roots waiting for their raster (see REPLAY_FRAME_OPS). */
   private filling = false
   private rasterPx = 0
@@ -1565,9 +1567,9 @@ export class CanvasKitRenderer implements Renderer {
       const filling = this.filling
       const moved = now() < this.motionUntil
       const rasterBudget = moved
-        ? MOVING_FRAME_MS
+        ? this.movingFrameMs
         : this.rasterFrameMs * (filling ? RASTER_FILL_FACTOR : 1)
-      const recordBudget = moved ? MOVING_FRAME_MS : RECORD_FRAME_MS
+      const recordBudget = moved ? this.movingFrameMs : RECORD_FRAME_MS
       /** Time this frame's budgets are measured against (one shared pool while moving). */
       const rasterSpent = () => (moved ? rasterMs + recordMs : rasterMs)
       const recordSpent = () => (moved ? rasterMs + recordMs : recordMs)
@@ -1621,7 +1623,7 @@ export class CanvasKitRenderer implements Renderer {
         if (!sr && target && sp.bounds) {
           sr = this.levelAt(sp, target) ?? sp.raster
           if (sr?.scale !== target) {
-            if (rasterSpent() < (moved ? MOVING_FRAME_MS : this.rasterFrameMs) || !sr) {
+            if (rasterSpent() < (moved ? this.movingFrameMs : this.rasterFrameMs) || !sr) {
               const t = now()
               sr = this.rasterize(sp, sp.picture, sp.bounds, target) ?? sr
               rasterMs += now() - t

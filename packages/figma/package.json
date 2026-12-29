@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@kimo/core-schema": "workspace:*",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "fzstd": "^0.1.1"
   }
 }
